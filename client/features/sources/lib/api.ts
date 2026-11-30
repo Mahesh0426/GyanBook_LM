@@ -186,10 +186,6 @@ export function bulkDeleteSources(workspaceId: string, sourceIds: string[]) {
   });
 }
 
-// NOTE: the server does not currently expose the reprocess or web-search
-// routes. These call the paths the client was written against; they will
-// return 404 until the server adds them.
-
 /**
  * Asks the server to reprocess one source, for example to re-extract its text.
  *

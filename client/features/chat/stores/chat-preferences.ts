@@ -30,7 +30,8 @@ function resolveModel(model?: string): ChatModelId {
 
   return "gpt-4o-mini";
 }
-//to store the chat preferences for each workspace. It is persisted in local storage.
+// Global state (Zustand): stores the chat preferences for each workspace.
+// Any component can read/update it via useChatPreferences, and it is persisted in local storage.
 export const useChatPreferences = create<ChatPreferencesState>()(
   persist(
     (set, get) => ({

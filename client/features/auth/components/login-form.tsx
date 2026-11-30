@@ -56,6 +56,7 @@ export function LoginForm({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Where to send the user after login; falls back to the dashboard
   const callbackUrl = searchParams.get("callbackUrl") ?? authRoutes.dashboard;
 
   async function handleGoogleSignIn() {

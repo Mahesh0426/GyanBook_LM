@@ -4,6 +4,7 @@ export function getCitationByIndex(citations: ChatCitation[], index: number) {
   return citations[index - 1] ?? null;
 }
 
+// Removes duplicate citations that point to the same source (keeps the first)
 export function uniqueCitationsBySource(citations: ChatCitation[]) {
   return citations.filter((citation, index, array) => {
     const key = citation.sourceId ?? citation.url ?? citation.sourceTitle;
