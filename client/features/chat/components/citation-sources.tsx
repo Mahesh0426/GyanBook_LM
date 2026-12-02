@@ -95,6 +95,7 @@ export function CitationSources({
                     return (
                         <HoverCard key={citationKey}>
                             <HoverCardTrigger
+                                render={<div />}
                                 delay={150}
                                 closeDelay={100}
                                 className="rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-ring/30"

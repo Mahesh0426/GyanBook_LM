@@ -107,16 +107,25 @@ export function WorkspaceChat({
         [queryClient, workspaceId],
     );
 
+    // useChat creates its Chat (and transport) only once, so values that change
+    // between messages must be read lazily from refs, not captured in a closure.
+    const conversationIdRef = useRef<string | null>(null);
+    const chatPrefsRef = useRef(chatPrefs);
+    conversationIdRef.current = conversationId;
+    chatPrefsRef.current = chatPrefs;
+
     const transport = useMemo(
         () =>
             new DefaultChatTransport({
                 api: `/api/workspaces/${workspaceId}/chat`,
                 credentials: "include",
-                body: {
-                    ...(conversationId ? { conversationId } : {}),
-                    model: chatPrefs.model,
-                    webSearch: chatPrefs.webSearch,
-                },
+                body: () => ({
+                    ...(conversationIdRef.current
+                        ? { conversationId: conversationIdRef.current }
+                        : {}),
+                    model: chatPrefsRef.current.model,
+                    webSearch: chatPrefsRef.current.webSearch,
+                }),
                 fetch: async (url, init) => {
                     const response = await fetch(url, {
                         ...init,
@@ -126,19 +135,14 @@ export function WorkspaceChat({
                     const newConversationId =
                         response.headers.get("X-Conversation-Id");
                     if (newConversationId) {
+                        conversationIdRef.current = newConversationId;
                         handleConversationId(newConversationId);
                     }
 
                     return response;
                 },
             }),
-        [
-            workspaceId,
-            conversationId,
-            handleConversationId,
-            chatPrefs.model,
-            chatPrefs.webSearch,
-        ],
+        [workspaceId, handleConversationId],
     );
 
     const { messages, sendMessage, setMessages, status, error } = useChat({
@@ -245,6 +249,13 @@ export function WorkspaceChat({
         <div className="flex min-h-0 flex-1 flex-col">
             <div className="flex items-center gap-2 border-b px-4 py-3">
                 <Select
+                    items={[
+                        { value: "new", label: "New chat" },
+                        ...conversations.map((conversation) => ({
+                            value: conversation.id,
+                            label: conversation.title ?? "Untitled chat",
+                        })),
+                    ]}
                     value={conversationId ?? "new"}
                     onValueChange={(value) => {
                         if (value === "new") {

@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const apiUrl = process.env.API_URL ?? "http://localhost:8080";
 
 const nextConfig: NextConfig = {
+  // Compression buffers proxied streaming (SSE) responses, which hides chat streaming.
+  compress: false,
   async rewrites() {
     return [
       {

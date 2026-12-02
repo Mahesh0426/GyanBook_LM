@@ -10,7 +10,9 @@ export class ApiError extends Error {
 }
 
 /**
- * A function is used to make API requests and handle errors in a consistent way. It automatically sets the Content-Type header for JSON requests, includes credentials, and parses the response. If the response is not ok, it throws an ApiError with the status code, message, and any additional details provided by the server.
+ * A function is used to make API requests and handle errors in a consistent way.
+ * It automatically sets the Content-Type header for JSON requests, includes credentials, and parses the response.
+ *  If the response is not ok, it throws an ApiError with the status code, message, and any additional details provided by the server.
  */
 export async function apiFetch<T>(
   path: string,

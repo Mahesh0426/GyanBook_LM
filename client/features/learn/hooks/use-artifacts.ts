@@ -9,6 +9,7 @@ import {
 } from "../lib/api";
 import type { CreateArtifactInput } from "../lib/types";
 
+/** Builds the React Query cache keys for a workspace's artifacts (all, list, and detail). */
 export function artifactKeys(workspaceId: string) {
   return {
     all: ["artifacts", workspaceId] as const,
@@ -18,6 +19,7 @@ export function artifactKeys(workspaceId: string) {
   };
 }
 
+/** Fetches all artifacts in a workspace and polls every 3s while any are pending or processing. */
 export function useArtifacts(workspaceId: string) {
   return useQuery({
     queryKey: artifactKeys(workspaceId).list(),
@@ -32,6 +34,7 @@ export function useArtifacts(workspaceId: string) {
   });
 }
 
+/** Fetches one artifact and polls every 3s while it is pending or processing. */
 export function useArtifact(workspaceId: string, artifactId: string) {
   return useQuery({
     queryKey: artifactKeys(workspaceId).detail(artifactId),
@@ -43,6 +46,7 @@ export function useArtifact(workspaceId: string, artifactId: string) {
   });
 }
 
+/** Creates a new artifact, then refreshes the workspace's artifact data. */
 export function useCreateArtifact(workspaceId: string) {
   const queryClient = useQueryClient();
 
@@ -57,6 +61,7 @@ export function useCreateArtifact(workspaceId: string) {
   });
 }
 
+/** Deletes an artifact, removes its cached detail, then refreshes the workspace's artifact data. */
 export function useDeleteArtifact(workspaceId: string) {
   const queryClient = useQueryClient();
 
