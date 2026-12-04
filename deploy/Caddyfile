@@ -1,0 +1,7 @@
+# Caddy gets and renews the HTTPS certificate automatically.
+{$DOMAIN} {
+	reverse_proxy client:3000 {
+		# don't buffer, chat answers are streamed
+		flush_interval -1
+	}
+}

@@ -24,6 +24,10 @@ const nextConfig: NextConfig = {
         destination: `${apiUrl}/api/memory/:path*`,
       },
       {
+        source: "/api/usage",
+        destination: `${apiUrl}/api/usage`,
+      },
+      {
         source: "/api/memory",
         destination: `${apiUrl}/api/memory`,
       },

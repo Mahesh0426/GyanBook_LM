@@ -4,12 +4,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useQueryClient } from "@tanstack/react-query";
+import { getApiErrorMessage, llmUsageKey } from "@/features/usage";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+    ArrowUpRightIcon,
     BotIcon,
     DownloadIcon,
     GlobeIcon,
     MessageSquarePlusIcon,
+    SparklesIcon,
     Trash2Icon,
 } from "lucide-react";
 import {
@@ -247,7 +250,7 @@ export function WorkspaceChat({
 
     return (
         <div className="flex min-h-0 flex-1 flex-col">
-            <div className="flex items-center gap-2 border-b px-4 py-3">
+            <div className="flex items-center gap-2 border-b bg-background/60 px-4 py-3">
                 <Select
                     items={[
                         { value: "new", label: "New chat" },
@@ -265,7 +268,7 @@ export function WorkspaceChat({
                         setConversationId(value);
                     }}
                 >
-                    <SelectTrigger className="max-w-sm flex-1">
+                    <SelectTrigger className="max-w-sm flex-1 rounded-full">
                         <SelectValue placeholder="Select conversation" />
                     </SelectTrigger>
                     <SelectContent>
@@ -322,20 +325,49 @@ export function WorkspaceChat({
                                     <Skeleton className="ml-auto h-16 w-1/2 rounded-3xl" />
                                 </div>
                             ) : messages.length === 0 ? (
-                                <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
-                                    <div className="rounded-full bg-muted p-3">
-                                        <BotIcon className="size-6" />
+                                <div className="flex flex-col items-center justify-center gap-6 py-14 text-center">
+                                    <div className="relative">
+                                        <div
+                                            aria-hidden
+                                            className="absolute inset-0 -z-10 scale-150 rounded-full bg-primary/20 blur-2xl"
+                                        />
+                                        <div className="flex size-16 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/25">
+                                            <SparklesIcon className="size-7" />
+                                        </div>
                                     </div>
-                                    <div className="space-y-1">
-                                        <p className="font-medium">
-                                            Chat with your sources
+                                    <div className="space-y-2">
+                                        <h2 className="font-heading text-2xl font-semibold tracking-tight md:text-3xl">
+                                            Ask anything about your sources
+                                        </h2>
+                                        <p className="mx-auto max-w-md text-sm leading-relaxed text-muted-foreground">
+                                            Answers are grounded in the
+                                            materials in this notebook and
+                                            include citations when relevant
+                                            context is found.
                                         </p>
-                                        <p className="max-w-sm text-sm text-muted-foreground">
-                                            Ask questions about the materials
-                                            in this workspace. Answers include
-                                            citations when relevant context is
-                                            found.
-                                        </p>
+                                    </div>
+                                    <div className="grid w-full max-w-xl gap-2 sm:grid-cols-2">
+                                        {[
+                                            "Summarize my sources",
+                                            "List the key takeaways",
+                                            "What are the main topics covered?",
+                                            "Create practice questions",
+                                        ].map((prompt) => (
+                                            <button
+                                                key={prompt}
+                                                type="button"
+                                                disabled={isStreaming}
+                                                onClick={() => {
+                                                    void sendMessage({
+                                                        text: prompt,
+                                                    });
+                                                }}
+                                                className="group flex items-center justify-between gap-2 rounded-xl border bg-card px-4 py-3 text-left text-sm transition-colors hover:border-primary/50 hover:bg-primary/5 disabled:opacity-50"
+                                            >
+                                                {prompt}
+                                                <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-primary" />
+                                            </button>
+                                        ))}
                                     </div>
                                 </div>
                             ) : (
@@ -430,7 +462,7 @@ export function WorkspaceChat({
 
             {error ? (
                 <div className="border-t bg-destructive/5 px-4 py-2 text-sm text-destructive">
-                    {error.message}
+                    {getApiErrorMessage(error)}
                 </div>
             ) : null}
 
@@ -442,7 +474,11 @@ export function WorkspaceChat({
                     setWebSearch(workspaceId, enabled)
                 }
                 onSubmit={(text) => {
-                    void sendMessage({ text });
+                    void sendMessage({ text }).finally(() => {
+                        void queryClient.invalidateQueries({
+                            queryKey: llmUsageKey,
+                        });
+                    });
                 }}
             />
         </div>

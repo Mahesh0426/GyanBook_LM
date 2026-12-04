@@ -233,3 +233,22 @@ model LearningArtifact {
   @@index([workspaceId, status])
   @@map("learning_artifact")
 }
+
+// What kind of LLM-backed action consumed a unit of the daily quota
+enum LlmUsageKind {
+  CHAT
+  ARTIFACT
+}
+
+// One row per LLM action (chat message / artifact generation).
+// Used to enforce the global daily LLM call limit across all accounts.
+// Deliberately has no relation to User, so usage survives account deletion.
+model LlmUsage {
+  id        String       @id @default(cuid())
+  userId    String
+  kind      LlmUsageKind
+  createdAt DateTime     @default(now())
+
+  @@index([createdAt])
+  @@map("llm_usage")
+}

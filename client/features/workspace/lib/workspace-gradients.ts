@@ -1,12 +1,12 @@
 const GRADIENTS = [
-    "from-sky-400/90 via-blue-500/80 to-indigo-600/90",
-    "from-emerald-400/90 via-teal-500/80 to-cyan-600/90",
-    "from-amber-300/90 via-orange-400/80 to-rose-500/90",
-    "from-violet-400/90 via-purple-500/80 to-fuchsia-600/90",
-    "from-rose-300/90 via-pink-400/80 to-red-500/90",
-    "from-lime-300/90 via-green-400/80 to-emerald-600/90",
-    "from-cyan-300/90 via-sky-400/80 to-blue-600/90",
-    "from-fuchsia-300/90 via-violet-400/80 to-purple-600/90",
+    "from-indigo-500/20 to-indigo-500/5",
+    "from-violet-500/20 to-violet-500/5",
+    "from-blue-500/20 to-indigo-500/5",
+    "from-purple-500/20 to-violet-500/5",
+    "from-sky-500/20 to-indigo-500/5",
+    "from-indigo-500/25 to-purple-500/5",
+    "from-slate-500/20 to-indigo-500/5",
+    "from-fuchsia-500/15 to-violet-500/5",
 ] as const;
 
 function hashString(value: string) {

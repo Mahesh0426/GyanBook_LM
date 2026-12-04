@@ -41,6 +41,7 @@ import {
   searchWeb,
   type TavilySearchResponse,
 } from "../lib/tavily.js";
+import { reserveLlmCall } from "../lib/llm-limit.js";
 import { NotFoundError, ValidationError } from "../types/app-error.js";
 import {
   buildConversationTitle,
@@ -222,6 +223,10 @@ export async function streamWorkspaceChat(
   if (!userText) {
     throw new ValidationError("A user message is required");
   }
+
+  // Count this chat message against the global daily LLM quota (throws 429 when exhausted).
+  // Done after validation and before any record is created, so a blocked request leaves no trace.
+  await reserveLlmCall(userId, "CHAT");
 
   const conversation = await resolveConversation(
     workspaceId,

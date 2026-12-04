@@ -1,0 +1,78 @@
+# Production stack: docker compose -f docker-compose.prod.yml up -d --build
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: gyanbook
+    volumes:
+      - gyanbook_pg_data:/var/lib/postgresql/data
+    # No "ports:" on purpose. The database is only reachable inside Docker.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d gyanbook"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  inngest:
+    image: inngest/inngest
+    restart: unless-stopped
+    # Verify these flags with: docker run --rm inngest/inngest inngest start --help
+    command: >
+      inngest start
+      --event-key ${INNGEST_EVENT_KEY:?set INNGEST_EVENT_KEY in .env}
+      --signing-key ${INNGEST_SIGNING_KEY:?set INNGEST_SIGNING_KEY in .env}
+      --sdk-url http://server:8001/api/inngest
+    volumes:
+      - inngest_data:/var/lib/inngest
+    # Not exposed publicly. Use an SSH tunnel to open its dashboard (port 8288).
+
+  server:
+    build: ./server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: ./server/.env.prod # your API keys (OpenAI, Pinecone, Cloudinary, ...)
+    environment:
+      NODE_ENV: production
+      PORT: "8001"
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/gyanbook
+      BETTER_AUTH_URL: https://${DOMAIN:?set DOMAIN in .env}
+      INNGEST_BASE_URL: http://inngest:8288
+      INNGEST_EVENT_KEY: ${INNGEST_EVENT_KEY}
+      INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY}
+      INNGEST_DEV: "0"
+
+  client:
+    build:
+      context: ./client
+      args:
+        API_URL: http://server:8001
+        NEXT_PUBLIC_APP_URL: https://${DOMAIN}
+    restart: unless-stopped
+    depends_on:
+      - server
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - client
+
+volumes:
+  gyanbook_pg_data:
+  inngest_data:
+  caddy_data:
+  caddy_config:

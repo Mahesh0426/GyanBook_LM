@@ -6,9 +6,10 @@ import { useRouter } from "next/navigation";
 import {
   BookOpenIcon,
   BrainIcon,
-  MessageSquareIcon,
+  LayoutGridIcon,
+  ListIcon,
+  PlusIcon,
   SearchIcon,
-  SparklesIcon,
 } from "lucide-react";
 import { ModeToggle } from "@/components/ui/mode-toggle";
 import { Button } from "@/components/ui/button";
@@ -36,35 +37,20 @@ import type { Workspace } from "../lib/types";
 import { CreateWorkspaceCard } from "./create-workspace-card";
 import { DeleteWorkspaceDialog } from "./delete-workspace-dialog";
 import { WorkspaceCard } from "./workspace-card";
+import { WorkspaceRow } from "./workspace-row";
+import { cn } from "@/lib/utils";
 import { WorkspaceFormDialog } from "./workspace-form-dialog";
 
 type DashboardHomeProps = {
   userName?: string | null;
 };
 
-const FEATURES = [
-  {
-    icon: BookOpenIcon,
-    title: "Upload sources",
-    description: "PDFs, websites, YouTube, and notes in one place",
-  },
-  {
-    icon: MessageSquareIcon,
-    title: "Chat with context",
-    description: "Ask questions grounded in your materials",
-  },
-  {
-    icon: SparklesIcon,
-    title: "Learn faster",
-    description: "Flashcards, quizzes, mind maps, and summaries",
-  },
-] as const;
-
 export function DashboardHome({ userName }: DashboardHomeProps) {
   const router = useRouter();
   const { data: workspaces, isLoading, error } = useWorkspaces();
   const createWorkspace = useCreateWorkspace();
   const [search, setSearch] = useState("");
+  const [view, setView] = useState<"grid" | "list">("grid");
   const debouncedSearch = useDebouncedValue(search, 200);
 
   const [createOpen, setCreateOpen] = useState(false);
@@ -99,142 +85,207 @@ export function DashboardHome({ userName }: DashboardHomeProps) {
 
   const greeting = userName?.split(" ")[0] ?? "there";
 
+  const initial = greeting.charAt(0).toUpperCase();
+
+  const noResults =
+    !isLoading &&
+    !error &&
+    workspaces &&
+    workspaces.length > 0 &&
+    filteredWorkspaces.length === 0;
+
   return (
-    <div className="min-h-svh bg-muted/30">
-      <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 md:px-8">
+    <div className="relative min-h-svh overflow-x-clip bg-background">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-96"
+        style={{
+          background:
+            "radial-gradient(48rem 20rem at 50% -6%, color-mix(in oklch, var(--primary) 14%, transparent), transparent 70%)",
+        }}
+      />
+      {/* Top navigation */}
+      <header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur-lg">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-4 md:px-8">
           <Link
             href={workspaceRoutes.list}
             className="flex items-center gap-2.5 font-heading text-lg font-semibold tracking-tight"
           >
-            <span className="flex size-8 items-center justify-center rounded-xl bg-primary/15 text-base">
-              📚
+            <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+              <BookOpenIcon className="size-4" />
             </span>
             GyanBook
           </Link>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
-            <Button
-              nativeButton={false}
-              variant="ghost"
-              size="sm"
-              className="hidden sm:inline-flex"
-              render={<Link href={memoryRoutes.settings} />}
+          <nav className="hidden items-center gap-1 text-sm md:flex">
+            <span className="rounded-lg bg-accent px-3 py-1.5 font-medium">
+              Notebooks
+            </span>
+            <Link
+              href={memoryRoutes.settings}
+              className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
-              <BrainIcon />
+              <BrainIcon className="size-4" />
               Memory
+            </Link>
+          </nav>
+
+          <div className="relative ml-auto hidden w-full max-w-sm lg:block">
+            <SearchIcon className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search notebooks..."
+              className="h-10 rounded-full bg-card pl-10"
+            />
+          </div>
+
+          <div className="ml-auto flex items-center gap-2 lg:ml-0">
+            <Button
+              onClick={() => setCreateOpen(true)}
+              className="h-9 gap-1.5 rounded-full px-4"
+            >
+              <PlusIcon />
+              <span className="hidden sm:inline">New notebook</span>
+              <span className="sm:hidden">New</span>
             </Button>
             <ModeToggle />
+            <span
+              title={userName ?? "You"}
+              className="hidden size-9 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary sm:flex"
+            >
+              {initial}
+            </span>
             <SignOutButton />
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-8 md:px-8 md:py-10">
-        <section className="mb-10 space-y-6">
+      <main className="mx-auto max-w-7xl px-4 py-10 md:px-8 md:py-14">
+        <div className="mb-10 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
           <div className="space-y-2">
-            <p className="text-sm font-medium text-primary">
+            <p className="text-sm text-muted-foreground">
               Welcome back, {greeting}
             </p>
-            <h1 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
+            <h1 className="font-heading text-4xl font-semibold tracking-tight md:text-5xl">
               Your notebooks
             </h1>
-            <p className="max-w-2xl text-sm text-muted-foreground md:text-base">
-              Organize sources, chat with your materials, and generate learning
-              tools — all in one workspace.
+            <p className="max-w-lg text-muted-foreground">
+              {workspaces?.length
+                ? `${workspaces.length} notebook${workspaces.length === 1 ? "" : "s"}. Pick up where you left off.`
+                : "Create your first notebook to get started."}
             </p>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            {FEATURES.map((feature) => (
-              <div
-                key={feature.title}
-                className="rounded-2xl border bg-card/70 p-4 shadow-sm"
-              >
-                <feature.icon className="mb-2 size-4 text-primary" />
-                <p className="text-sm font-medium">{feature.title}</p>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  {feature.description}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="space-y-5">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="font-heading text-xl font-semibold">
-                Recent notebooks
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {workspaces?.length
-                  ? `${workspaces.length} notebook${workspaces.length === 1 ? "" : "s"}`
-                  : "Start with your first notebook"}
-              </p>
-            </div>
-
-            <div className="relative w-full sm:max-w-xs">
-              <SearchIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1 sm:hidden">
+              <SearchIcon className="absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search notebooks..."
-                className="rounded-full bg-background pl-9"
+                placeholder="Search..."
+                className="h-10 rounded-full bg-card pl-10"
               />
             </div>
+            <div className="flex rounded-full border bg-card p-0.5">
+              {(
+                [
+                  ["grid", LayoutGridIcon, "Grid view"],
+                  ["list", ListIcon, "List view"],
+                ] as const
+              ).map(([mode, Icon, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-label={label}
+                  aria-pressed={view === mode}
+                  onClick={() => setView(mode)}
+                  className={cn(
+                    "flex size-9 items-center justify-center rounded-full text-muted-foreground transition-colors",
+                    view === mode && "bg-primary text-primary-foreground",
+                  )}
+                >
+                  <Icon className="size-4" />
+                </button>
+              ))}
+            </div>
           </div>
+        </div>
 
-          {isLoading ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {Array.from({ length: 6 }).map((_, index) => (
-                <Skeleton key={index} className="min-h-[196px] rounded-3xl" />
-              ))}
-            </div>
-          ) : error ? (
-            <Empty className="rounded-3xl border bg-card">
-              <EmptyHeader>
-                <EmptyTitle>Could not load notebooks</EmptyTitle>
-                <EmptyDescription>
-                  {error instanceof ApiError
-                    ? error.message
-                    : "Please try again in a moment."}
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <CreateWorkspaceCard onClick={() => setCreateOpen(true)} />
+        {isLoading ? (
+          <div
+            className={cn(
+              "grid gap-6",
+              view === "grid" ? "sm:grid-cols-2 lg:grid-cols-3" : "grid-cols-1",
+            )}
+          >
+            {Array.from({ length: 6 }).map((_, index) => (
+              <Skeleton
+                key={index}
+                className={cn("rounded-3xl", view === "grid" ? "h-72" : "h-20")}
+              />
+            ))}
+          </div>
+        ) : error ? (
+          <Empty className="rounded-3xl border bg-card">
+            <EmptyHeader>
+              <EmptyTitle>Could not load notebooks</EmptyTitle>
+              <EmptyDescription>
+                {error instanceof ApiError
+                  ? error.message
+                  : "Please try again in a moment."}
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : view === "grid" ? (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <CreateWorkspaceCard onClick={() => setCreateOpen(true)} />
+            {filteredWorkspaces.map((workspace, index) => (
+              <WorkspaceCard
+                key={workspace.id}
+                index={index}
+                workspace={workspace}
+                onEdit={setEditingWorkspace}
+                onDelete={setDeletingWorkspace}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="divide-y overflow-hidden rounded-3xl border bg-card">
+            {filteredWorkspaces.map((workspace) => (
+              <WorkspaceRow
+                key={workspace.id}
+                workspace={workspace}
+                onEdit={setEditingWorkspace}
+                onDelete={setDeletingWorkspace}
+              />
+            ))}
+            {filteredWorkspaces.length === 0 && !noResults ? (
+              <button
+                type="button"
+                onClick={() => setCreateOpen(true)}
+                className="flex w-full items-center justify-center gap-2 p-8 text-sm text-primary hover:bg-primary/5"
+              >
+                <PlusIcon className="size-4" />
+                Create your first notebook
+              </button>
+            ) : null}
+          </div>
+        )}
 
-              {filteredWorkspaces.map((workspace) => (
-                <WorkspaceCard
-                  key={workspace.id}
-                  workspace={workspace}
-                  onEdit={setEditingWorkspace}
-                  onDelete={setDeletingWorkspace}
-                />
-              ))}
-            </div>
-          )}
-
-          {!isLoading &&
-          !error &&
-          workspaces &&
-          workspaces.length > 0 &&
-          filteredWorkspaces.length === 0 ? (
-            <Empty className="rounded-3xl border bg-card">
-              <EmptyHeader>
-                <EmptyTitle>No notebooks found</EmptyTitle>
-                <EmptyDescription>
-                  Try a different search term or create a new notebook.
-                </EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button onClick={() => setSearch("")}>Clear search</Button>
-              </EmptyContent>
-            </Empty>
-          ) : null}
-        </section>
+        {noResults ? (
+          <Empty className="mt-6 rounded-3xl border bg-card">
+            <EmptyHeader>
+              <EmptyTitle>No notebooks found</EmptyTitle>
+              <EmptyDescription>
+                Try a different search term or create a new notebook.
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button onClick={() => setSearch("")}>Clear search</Button>
+            </EmptyContent>
+          </Empty>
+        ) : null}
       </main>
 
       <WorkspaceFormDialog

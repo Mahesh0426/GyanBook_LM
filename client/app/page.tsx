@@ -166,7 +166,7 @@ export default async function HomePage() {
             >
               Sign in
             </Button>
-            <Button nativeButton={false} render={<Link href={authRoutes.login} />}>
+            <Button nativeButton={false} render={<Link href={authRoutes.signup} />}>
               Get started
             </Button>
           </div>
@@ -200,7 +200,7 @@ export default async function HomePage() {
               size="lg"
               className="h-11 px-6 text-base"
               nativeButton={false}
-              render={<Link href={authRoutes.login} />}
+              render={<Link href={authRoutes.signup} />}
             >
               Start for free
               <ArrowRight className="ml-1 size-4" />
@@ -223,7 +223,7 @@ export default async function HomePage() {
         {/* How it works */}
         <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-20">
           <div className="mx-auto mb-14 max-w-2xl text-center">
-            <p className="mb-3 text-sm font-medium text-primary-foreground dark:text-primary">
+            <p className="mb-3 text-sm font-medium text-primary">
               How it works
             </p>
             <h2 className="font-heading text-3xl font-semibold tracking-tight md:text-5xl">
@@ -239,7 +239,7 @@ export default async function HomePage() {
                 <span className="absolute right-6 top-5 font-heading text-5xl font-semibold text-muted-foreground/15">
                   {i + 1}
                 </span>
-                <span className="mb-5 flex size-11 items-center justify-center rounded-2xl bg-primary/20 text-primary-foreground dark:text-primary">
+                <span className="mb-5 flex size-11 items-center justify-center rounded-2xl bg-primary/20 text-primary">
                   <Icon className="size-5" />
                 </span>
                 <h3 className="font-heading text-xl font-semibold">{title}</h3>
@@ -254,7 +254,7 @@ export default async function HomePage() {
         {/* Study tools */}
         <section id="tools" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-20">
           <div className="mx-auto mb-14 max-w-2xl text-center">
-            <p className="mb-3 text-sm font-medium text-primary-foreground dark:text-primary">
+            <p className="mb-3 text-sm font-medium text-primary">
               Study tools
             </p>
             <h2 className="font-heading text-3xl font-semibold tracking-tight md:text-5xl">
@@ -267,7 +267,7 @@ export default async function HomePage() {
                 key={title}
                 className="rounded-2xl border bg-card p-6 transition-all hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/10"
               >
-                <Icon className="mb-4 size-6 text-primary-foreground dark:text-primary" />
+                <Icon className="mb-4 size-6 text-primary" />
                 <h3 className="font-heading text-lg font-semibold">{title}</h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                   {text}
@@ -281,7 +281,7 @@ export default async function HomePage() {
         <section id="trust" className="mx-auto max-w-6xl scroll-mt-20 px-6 py-20">
           <div className="grid items-center gap-10 rounded-[2rem] border bg-card p-8 md:grid-cols-2 md:p-14">
             <div>
-              <ShieldCheck className="mb-5 size-9 text-primary-foreground dark:text-primary" />
+              <ShieldCheck className="mb-5 size-9 text-primary" />
               <h2 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
                 Answers you can check
               </h2>
@@ -335,7 +335,7 @@ export default async function HomePage() {
                 size="lg"
                 className="mt-8 h-11 bg-foreground px-6 text-base text-background hover:bg-foreground/90"
                 nativeButton={false}
-                render={<Link href={authRoutes.login} />}
+                render={<Link href={authRoutes.signup} />}
               >
                 Get started
                 <ArrowRight className="ml-1 size-4" />

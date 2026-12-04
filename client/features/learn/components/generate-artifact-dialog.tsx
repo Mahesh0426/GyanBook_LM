@@ -17,10 +17,13 @@ import {
     ARTIFACT_TYPE_LABELS,
     ARTIFACT_TYPES,
 } from "../lib/constants";
+import { useQueryClient } from "@tanstack/react-query";
+import { getApiErrorMessage, llmUsageKey } from "@/features/usage";
 import { useCreateArtifact } from "../hooks/use-artifacts";
 import type { ArtifactType } from "../lib/types";
 
 type GenerateArtifactDialogProps = {
+    defaultType?: ArtifactType;
     workspaceId: string;
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -29,19 +32,30 @@ type GenerateArtifactDialogProps = {
 export function GenerateArtifactDialog({
     workspaceId,
     open,
+    defaultType = "SUMMARY",
     onOpenChange,
 }: GenerateArtifactDialogProps) {
-    const [type, setType] = useState<ArtifactType>("SUMMARY");
+    const [type, setType] = useState<ArtifactType>(defaultType);
     const [title, setTitle] = useState("");
+    const [error, setError] = useState<string | null>(null);
+    const queryClient = useQueryClient();
     const createArtifact = useCreateArtifact(workspaceId);
 
     async function handleSubmit(event: React.FormEvent) {
         event.preventDefault();
+        setError(null);
 
-        await createArtifact.mutateAsync({
-            type,
-            title: title.trim() || undefined,
-        });
+        try {
+            await createArtifact.mutateAsync({
+                type,
+                title: title.trim() || undefined,
+            });
+        } catch (caught) {
+            setError(getApiErrorMessage(caught));
+            return;
+        } finally {
+            void queryClient.invalidateQueries({ queryKey: llmUsageKey });
+        }
 
         setTitle("");
         onOpenChange(false);
@@ -107,6 +121,15 @@ export function GenerateArtifactDialog({
                             />
                         </div>
                     </div>
+
+                    {error ? (
+                        <p
+                            role="alert"
+                            className="rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                        >
+                            {error}
+                        </p>
+                    ) : null}
 
                     <DialogFooter>
                         <Button

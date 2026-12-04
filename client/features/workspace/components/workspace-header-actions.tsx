@@ -17,6 +17,7 @@ import {
     useChatPreferences,
     type ChatModelId,
 } from "@/features/chat/stores/chat-preferences";
+import { UsageBadge } from "@/features/usage";
 import { workspaceRoutes } from "../lib/routes";
 import type { Workspace } from "../lib/types";
 
@@ -33,6 +34,7 @@ export function WorkspaceHeaderActions({
 
     return (
         <div className="flex items-center gap-2">
+            <UsageBadge />
             <Select
                 value={prefs.model}
                 onValueChange={(value) =>

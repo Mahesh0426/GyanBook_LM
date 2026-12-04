@@ -106,30 +106,67 @@ export function SourceLibrary({ workspaceId }: SourceLibraryProps) {
     }
 
     return (
-        <div className="flex flex-1 flex-col gap-6 p-6 md:p-8">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                <div className="space-y-1">
-                    <h2 className="font-heading text-2xl font-semibold tracking-tight">
+        <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-8 p-6 md:p-10">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                <div className="space-y-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+                        <BookOpenIcon className="size-3.5" />
+                        Sources
+                    </span>
+                    <h2 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
                         Source library
                     </h2>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-muted-foreground">
                         {sources
-                            ? `${sources.length} source${sources.length === 1 ? "" : "s"} in this workspace`
-                            : "All knowledge sources in this workspace"}
+                            ? `${sources.length} source${sources.length === 1 ? "" : "s"} in this notebook`
+                            : "All knowledge sources in this notebook"}
                     </p>
                 </div>
-                <Button onClick={() => setAddOpen(true)} className="shrink-0">
+                <Button
+                    onClick={() => setAddOpen(true)}
+                    className="shrink-0 rounded-full"
+                >
                     <PlusIcon />
                     Add source
                 </Button>
             </div>
+
+            {sources && sources.length > 0 ? (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {[
+                        ["Total", sources.length],
+                        ["Ready", sources.filter((x) => x.status === "READY").length],
+                        [
+                            "Processing",
+                            sources.filter(
+                                (x) =>
+                                    x.status === "PENDING" ||
+                                    x.status === "PROCESSING",
+                            ).length,
+                        ],
+                        ["Failed", failedCount],
+                    ].map(([label, value]) => (
+                        <div
+                            key={label}
+                            className="rounded-2xl border bg-card px-4 py-3"
+                        >
+                            <p className="text-xs text-muted-foreground">
+                                {label}
+                            </p>
+                            <p className="font-heading text-2xl font-semibold">
+                                {value}
+                            </p>
+                        </div>
+                    ))}
+                </div>
+            ) : null}
 
             <div className="space-y-3">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
                     <div className="relative min-w-0 flex-1">
                         <SearchIcon className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
-                            className="rounded-full bg-background pl-9"
+                            className="h-10 rounded-full bg-card pl-9"
                             placeholder="Search sources..."
                             value={filters.q ?? ""}
                             onChange={(event) =>

@@ -1,7 +1,8 @@
 export { LoginForm } from "./components/login-form";
+export { SignupForm } from "./components/signup-form";
 export { SignOutButton } from "./components/sign-out-button";
 
-export { authClient, signIn, signOut } from "./lib/auth-client";
+export { authClient, signIn, signUp, signOut } from "./lib/auth-client";
 export { useSession } from "./hooks/use-session";
 
 export {

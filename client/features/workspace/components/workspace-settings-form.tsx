@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { AlertTriangleIcon, SettingsIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,89 +62,150 @@ export function WorkspaceSettingsForm({ workspace }: WorkspaceSettingsFormProps)
     }
 
     return (
-        <div className="mx-auto flex w-full max-w-2xl flex-col gap-8 p-6">
-            <div>
-                <h2 className="font-heading text-xl font-semibold">
-                    Workspace settings
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6 md:p-10">
+            <div className="space-y-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+                    <SettingsIcon className="size-3.5" />
+                    Settings
+                </span>
+                <h2 className="font-heading text-3xl font-semibold tracking-tight md:text-4xl">
+                    Notebook settings
                 </h2>
-                <p className="text-sm text-muted-foreground">
-                    Manage this workspace&apos;s details and defaults.
+                <p className="text-muted-foreground">
+                    Manage this notebook&apos;s details and defaults.
                 </p>
             </div>
 
-            <form onSubmit={(event) => void handleSave(event)} className="space-y-6">
-                <div className="space-y-2">
-                    <Label htmlFor="title">Title</Label>
-                    <Input
-                        id="title"
-                        value={title}
-                        onChange={(event) => setTitle(event.target.value)}
-                        required
-                    />
-                </div>
+            <form
+                onSubmit={(event) => void handleSave(event)}
+                className="space-y-6"
+            >
+                {/* General */}
+                <section className="space-y-6 rounded-3xl border bg-card p-6 md:p-8">
+                    <div className="flex items-center gap-4">
+                        <span className="flex size-16 shrink-0 items-center justify-center rounded-2xl border bg-primary/10 text-3xl">
+                            {icon.trim() || "📚"}
+                        </span>
+                        <div className="min-w-0">
+                            <p className="truncate font-heading text-lg font-semibold">
+                                {title.trim() || "Untitled notebook"}
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                                Preview
+                            </p>
+                        </div>
+                    </div>
 
-                <div className="space-y-2">
-                    <Label htmlFor="description">Description</Label>
-                    <Textarea
-                        id="description"
-                        value={description}
-                        onChange={(event) => setDescription(event.target.value)}
-                        rows={3}
-                    />
-                </div>
+                    <div className="grid gap-5 sm:grid-cols-[1fr_8rem]">
+                        <div className="space-y-2">
+                            <Label htmlFor="title">Title</Label>
+                            <Input
+                                id="title"
+                                value={title}
+                                onChange={(event) =>
+                                    setTitle(event.target.value)
+                                }
+                                required
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="icon">Icon</Label>
+                            <Input
+                                id="icon"
+                                value={icon}
+                                onChange={(event) =>
+                                    setIcon(event.target.value)
+                                }
+                                placeholder="📚"
+                                maxLength={8}
+                            />
+                        </div>
+                    </div>
 
-                <div className="space-y-2">
-                    <Label htmlFor="icon">Icon</Label>
-                    <Input
-                        id="icon"
-                        value={icon}
-                        onChange={(event) => setIcon(event.target.value)}
-                        placeholder="📚"
-                        maxLength={8}
-                    />
-                </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="description">Description</Label>
+                        <Textarea
+                            id="description"
+                            value={description}
+                            onChange={(event) =>
+                                setDescription(event.target.value)
+                            }
+                            rows={3}
+                        />
+                    </div>
+                </section>
 
-                <div className="space-y-2">
-                    <Label htmlFor="defaultModel">Default chat model</Label>
-                    <Select
-                        value={defaultModel}
-                        onValueChange={(value) =>
-                            setDefaultModel(value as ChatModelId)
-                        }
+                {/* Defaults */}
+                <section className="space-y-4 rounded-3xl border bg-card p-6 md:p-8">
+                    <div>
+                        <h3 className="font-heading text-lg font-semibold">
+                            Chat defaults
+                        </h3>
+                        <p className="text-sm text-muted-foreground">
+                            The model used when you start a new chat here.
+                        </p>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="defaultModel">Default chat model</Label>
+                        <Select
+                            value={defaultModel}
+                            onValueChange={(value) =>
+                                setDefaultModel(value as ChatModelId)
+                            }
+                        >
+                            <SelectTrigger
+                                id="defaultModel"
+                                className="w-full sm:w-72"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {CHAT_MODELS.map((model) => (
+                                    <SelectItem key={model} value={model}>
+                                        {CHAT_MODEL_LABELS[model]}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                </section>
+
+                <div className="flex justify-end">
+                    <Button
+                        type="submit"
+                        className="rounded-full px-6"
+                        disabled={updateWorkspace.isPending}
                     >
-                        <SelectTrigger id="defaultModel">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {CHAT_MODELS.map((model) => (
-                                <SelectItem key={model} value={model}>
-                                    {CHAT_MODEL_LABELS[model]}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                        {updateWorkspace.isPending ? "Saving…" : "Save changes"}
+                    </Button>
                 </div>
-
-                <Button type="submit" disabled={updateWorkspace.isPending}>
-                    Save changes
-                </Button>
             </form>
 
-            <div className="rounded-xl border border-destructive/30 p-4">
-                <h3 className="font-medium text-destructive">Danger zone</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                    Deleting this workspace removes all sources, conversations,
-                    and indexed vectors permanently.
-                </p>
+            {/* Danger zone */}
+            <section className="flex flex-col gap-4 rounded-3xl border border-destructive/30 bg-destructive/5 p-6 sm:flex-row sm:items-center sm:justify-between md:p-8">
+                <div className="flex items-start gap-3">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
+                        <AlertTriangleIcon className="size-5" />
+                    </span>
+                    <div>
+                        <h3 className="font-heading font-semibold text-destructive">
+                            Delete this notebook
+                        </h3>
+                        <p className="mt-1 max-w-md text-sm text-muted-foreground">
+                            Permanently removes all sources, conversations and
+                            indexed vectors. This can&apos;t be undone.
+                        </p>
+                    </div>
+                </div>
                 <Button
                     type="button"
                     variant="destructive"
-                    className="mt-4"
+                    className="shrink-0 rounded-full"
                     onClick={() => setDeleteOpen(true)}
                 >
-                    Delete workspace
+                    Delete notebook
                 </Button>
-            </div>
+            </section>
 
             <DeleteWorkspaceDialog
                 workspace={workspace}

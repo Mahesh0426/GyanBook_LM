@@ -36,3 +36,10 @@ export class ConflictError extends AppError {
     this.name = "ConflictError";
   }
 }
+
+export class RateLimitError extends AppError {
+  constructor(message = "Rate limit exceeded", details?: unknown) {
+    super(429, message, details);
+    this.name = "RateLimitError";
+  }
+}

@@ -1,4 +1,5 @@
 import type { Prisma } from "../generated/prisma/client.js";
+import { reserveLlmCall } from "../lib/llm-limit.js";
 import { enqueueArtifactGeneration } from "../lib/artificat-events.js";
 import {
   createArtifactRecord,
@@ -83,6 +84,9 @@ export async function createArtifactForWorkspace(
   await getWorkspaceByIdForUser(workspaceId, userId);
 
   const context = await gatherSourceContext(workspaceId, input.sourceIds);
+
+  // Count this generation against the global daily LLM quota (throws 429 when exhausted)
+  await reserveLlmCall(userId, "ARTIFACT");
 
   const artifact = await createArtifactRecord({
     workspaceId,

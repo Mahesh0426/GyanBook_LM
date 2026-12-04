@@ -16,6 +16,13 @@ export const auth = betterAuth({
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
+  // Manual sign-up / sign-in with email + password.
+  // Passwords are hashed and stored in the existing `account.password` column,
+  // so no database migration is needed.
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 8,
+  },
   socialProviders: {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID!,

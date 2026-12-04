@@ -1,0 +1,6 @@
+# secrets and local data: never commit these
+.env
+.env.prod
+**/.env.prod
+*.dump
+.DS_Store

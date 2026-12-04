@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   ArrowLeftIcon,
   BookOpenIcon,
+  ChevronRightIcon,
   GraduationCapIcon,
   MessageSquareIcon,
   PlusIcon,
@@ -59,16 +60,27 @@ export function WorkspaceShell({ workspace, children }: WorkspaceShellProps) {
   return (
     <SidebarProvider>
       <Sidebar>
-        <SidebarHeader className="border-b border-sidebar-border">
-          <div className="flex items-center gap-2 px-2 py-1">
-            <span className="text-xl">{workspace.icon ?? "📚"}</span>
+        <SidebarHeader className="gap-4 p-4">
+          <Link
+            href={workspaceRoutes.list}
+            className="flex items-center gap-2 font-heading font-semibold tracking-tight"
+          >
+            <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <BookOpenIcon className="size-3.5" />
+            </span>
+            GyanBook
+          </Link>
+          <div className="flex items-center gap-3 rounded-2xl border bg-linear-to-br from-primary/10 to-transparent p-3">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl border bg-card text-2xl shadow-xs">
+              {workspace.icon ?? "📚"}
+            </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">{workspace.title}</p>
-              {workspace.description ? (
-                <p className="truncate text-xs text-muted-foreground">
-                  {workspace.description}
-                </p>
-              ) : null}
+              <p className="truncate text-sm font-semibold">
+                {workspace.title}
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {workspace.description || "Notebook"}
+              </p>
             </div>
           </div>
         </SidebarHeader>
@@ -128,7 +140,7 @@ export function WorkspaceShell({ workspace, children }: WorkspaceShellProps) {
           />
         </SidebarContent>
 
-        <SidebarFooter className="border-t border-sidebar-border">
+        <SidebarFooter className="border-t border-sidebar-border p-3">
           <Button
             nativeButton={false}
             variant="ghost"
@@ -144,16 +156,23 @@ export function WorkspaceShell({ workspace, children }: WorkspaceShellProps) {
       </Sidebar>
 
       <SidebarInset>
-        <header className="flex h-14 items-center gap-3 border-b px-4">
+        <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b bg-background/80 px-4 backdrop-blur-md">
           <SidebarTrigger />
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate font-heading text-base font-semibold">
+          <nav className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
+            <Link
+              href={workspaceRoutes.list}
+              className="hidden text-muted-foreground transition-colors hover:text-foreground sm:inline"
+            >
+              Notebooks
+            </Link>
+            <ChevronRightIcon className="hidden size-3.5 text-muted-foreground sm:block" />
+            <h1 className="truncate font-heading font-semibold">
               {workspace.title}
             </h1>
-          </div>
+          </nav>
           <Button
             size="sm"
-            variant="outline"
+            className="rounded-full"
             onClick={() => setAddSourceOpen(true)}
           >
             <PlusIcon />
