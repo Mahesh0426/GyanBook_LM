@@ -1,0 +1,47 @@
+# Run the server stack locally: docker compose up -d --build
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-gyanbook}
+    ports:
+      - "5434:5432"
+    volumes:
+      - gyanbook_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-gyanbook}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8001:8001"
+    env_file:
+      - .env
+    environment:
+      PORT: "8001"
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-gyanbook}
+      INNGEST_BASE_URL: http://inngest:8288
+      INNGEST_DEV: "1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  inngest:
+    image: inngest/inngest
+    restart: unless-stopped
+    command: inngest dev -u http://server:8001/api/inngest
+    ports:
+      - "8288:8288"
+    depends_on:
+      - server
+
+volumes:
+  gyanbook_pg_data:
