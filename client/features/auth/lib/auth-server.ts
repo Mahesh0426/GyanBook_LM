@@ -8,8 +8,10 @@ export async function getSession(): Promise<Session | null> {
   const requestHeaders = await headers();
   const cookie = requestHeaders.get("cookie") ?? "";
 
+  // Call the API directly (internal address), not the public URL: a container
+  // often can't reach its own public domain.
   const response = await fetch(
-    `${process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"}/api/auth/get-session`,
+    `${process.env.API_URL ?? "http://localhost:8080"}/api/auth/get-session`,
     {
       headers: { cookie },
       cache: "no-store",
