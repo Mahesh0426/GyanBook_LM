@@ -1,0 +1,90 @@
+# LOCAL TEST of the full production-style stack (Postgres + Inngest + server + client).
+# Same images and wiring as docker-compose.prod.yml, but with localhost URLs.
+# Do NOT use this on the VPS; use docker-compose.prod.yml there.
+#
+#   Start:   docker compose -f docker-compose.local.yml up -d --build
+#   Open:    http://localhost:3001
+#   Logs:    docker compose -f docker-compose.local.yml logs -f server
+#   Stop:    docker compose -f docker-compose.local.yml down
+#   Reset:   docker compose -f docker-compose.local.yml down -v   (deletes ONLY this test database)
+#
+# Safe next to your existing containers: own project name, own database volume,
+# no container_name, and host ports 3001 / 8289 (not 3000, 5434, 8001, 8288).
+# Your real data in gyanbook-postgres is never touched. This stack starts with an
+# EMPTY database; the server creates the tables on startup, so sign up again to test.
+#
+# Secrets (API keys, Google, ...) come from ./server/.env, same as the VPS.
+
+name: gyanbook-local
+
+services:
+  # ---------------------------------------------------------------- database
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: gyanbook
+    volumes:
+      - gyanbook_local_pg_data:/var/lib/postgresql/data
+    # No "ports:" on purpose (avoids clashing with gyanbook-postgres on 5434).
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d gyanbook"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ------------------------------------------------------- background jobs
+  inngest:
+    image: inngest/inngest
+    # Dev server: no event/signing keys needed locally.
+    command: inngest dev -u http://server:8003/api/inngest
+    ports:
+      - "8289:8288"   # dashboard: http://localhost:8289
+    depends_on:
+      - server
+
+  # --------------------------------------------------------------- API server
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Create the tables in the empty test database, then start the API.
+    command: ["sh", "-c", "pnpm exec prisma migrate deploy && pnpm start"]
+    env_file:
+      - ./server/.env
+    # Values below win over ./server/.env (which has localhost URLs for `pnpm dev`).
+    environment:
+      # development so auth cookies work over plain http://localhost
+      NODE_ENV: development
+      PORT: "8003"
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/gyanbook
+      BETTER_AUTH_URL: http://localhost:3001
+      INNGEST_BASE_URL: http://inngest:8288
+      INNGEST_DEV: "1"
+
+  # ---------------------------------------------------------------- frontend
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+      # Baked in at build time: change them, then rebuild with --build.
+      args:
+        API_URL: http://server:8003
+        NEXT_PUBLIC_APP_URL: http://localhost:3001
+    environment:
+      NODE_ENV: production
+      # Must equal the published port: the client calls its own public URL
+      # (NEXT_PUBLIC_APP_URL = http://localhost:3001) from inside the container
+      # for the session check, so "localhost:3001" has to reach itself.
+      PORT: "3001"
+    ports:
+      - "3001:3001"   # open http://localhost:3001
+    depends_on:
+      - server
+
+volumes:
+  gyanbook_local_pg_data:

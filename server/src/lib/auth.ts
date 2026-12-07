@@ -12,7 +12,11 @@ const clientUrl = process.env.BETTER_AUTH_URL || `http://localhost:3000`;
 export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   secret: process.env.BETTER_AUTH_SECRET,
-  trustedOrigins: [clientUrl],
+  // Origins allowed to call the auth endpoints: the configured client URL plus
+  // both local ports (3000 = `pnpm dev`, 3001 = Docker client).
+  trustedOrigins: [
+    ...new Set([clientUrl, "http://localhost:3000", "http://localhost:3001"]),
+  ],
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),

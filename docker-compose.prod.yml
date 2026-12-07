@@ -1,6 +1,24 @@
-# Production stack: docker compose -f docker-compose.prod.yml up -d --build
+# Production stack for the VPS: Postgres + Inngest + server (API) + client (Next.js).
+# HTTPS and the domain are handled by the Nginx already running on the VPS,
+# which proxies to the client on 127.0.0.1:${CLIENT_PORT:-3001}.
+#
+#   Start / update:  docker compose -f docker-compose.prod.yml up -d --build
+#   Logs:            docker compose -f docker-compose.prod.yml logs -f server
+#   Stop:            docker compose -f docker-compose.prod.yml down      (never add -v: it deletes the database)
+#
+# Needs two env files on the VPS (never commit them):
+#   ./.env              DOMAIN, POSTGRES_PASSWORD, INNGEST_EVENT_KEY, INNGEST_SIGNING_KEY, CLIENT_PORT (optional)
+#   ./server/.env       API keys (OpenAI, Pinecone, Cloudinary, ...). Values set under "environment:" below win over it.
+#
+# Only the client is reachable from outside (through Nginx). Postgres, Inngest and
+# the API publish no ports and talk to each other over the private compose network.
+
+name: gyanbook
+
 services:
+  # -----------------------Postgresql db-----------------------------------------
   postgres:
+    container_name: gyanbook-postgres
     image: pgvector/pgvector:pg16
     restart: unless-stopped
     environment:
@@ -16,7 +34,9 @@ services:
       timeout: 5s
       retries: 10
 
+  # ----------------------Inngest background jobs---------------------------------
   inngest:
+    container_name: gyanbook-inngest
     image: inngest/inngest
     restart: unless-stopped
     # Verify these flags with: docker run --rm inngest/inngest inngest start --help
@@ -24,21 +44,31 @@ services:
       inngest start
       --event-key ${INNGEST_EVENT_KEY:?set INNGEST_EVENT_KEY in .env}
       --signing-key ${INNGEST_SIGNING_KEY:?set INNGEST_SIGNING_KEY in .env}
-      --sdk-url http://server:8001/api/inngest
+      --sdk-url http://server:8003/api/inngest
     volumes:
       - inngest_data:/var/lib/inngest
+    depends_on:
+      - server
     # Not exposed publicly. Use an SSH tunnel to open its dashboard (port 8288).
 
+  # ----------------------------API server----------------------------------- API server
   server:
-    build: ./server
+    container_name: gyanbook-server
+    build:
+      context: ./server
+      dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
-    env_file: ./server/.env.prod # your API keys (OpenAI, Pinecone, Cloudinary, ...)
+    # Create/update the tables, then start the API. (The server image only runs
+    # the API; migrations live here so a fresh VPS database gets its schema.)
+    command: ["sh", "-c", "pnpm exec prisma migrate deploy && pnpm start"]
+    env_file:
+      - ./server/.env
     environment:
       NODE_ENV: production
-      PORT: "8001"
+      PORT: "8003"
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/gyanbook
       BETTER_AUTH_URL: https://${DOMAIN:?set DOMAIN in .env}
       INNGEST_BASE_URL: http://inngest:8288
@@ -46,33 +76,27 @@ services:
       INNGEST_SIGNING_KEY: ${INNGEST_SIGNING_KEY}
       INNGEST_DEV: "0"
 
+  # -----------------------------------frontend client-----------------------------
   client:
+    container_name: gyanbook-client
     build:
       context: ./client
+      dockerfile: Dockerfile
+      # Next.js bakes these in at build time: change them, then rebuild with --build.
       args:
-        API_URL: http://server:8001
-        NEXT_PUBLIC_APP_URL: https://${DOMAIN}
+        API_URL: http://server:8003
+        NEXT_PUBLIC_APP_URL: https://${DOMAIN:?set DOMAIN in .env}
     restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+    # Only reachable from the VPS itself. Nginx (on the host) proxies to it.
+    # If 3000 is already used on the VPS, set CLIENT_PORT in .env and use it in Nginx.
+    ports:
+      - "127.0.0.1:${CLIENT_PORT:-3001}:3000"
     depends_on:
       - server
-
-  caddy:
-    image: caddy:2
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      DOMAIN: ${DOMAIN}
-    volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - client
 
 volumes:
   gyanbook_pg_data:
   inngest_data:
-  caddy_data:
-  caddy_config:

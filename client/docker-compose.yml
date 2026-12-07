@@ -3,7 +3,7 @@
 #   Start:   docker compose up -d --build
 #   Logs:    docker compose logs -f client
 #   Stop:    docker compose down
-#   Open:    http://localhost:3000
+#   Open:    http://localhost:3001
 #
 # Next.js bakes API_URL / NEXT_PUBLIC_APP_URL into the build, so after changing
 # either value you must rebuild:  docker compose up -d --build
@@ -18,19 +18,20 @@ services:
     container_name: gyanbook-client
     build:
       context: .
+      dockerfile: Dockerfile
       args:
         # Where the frontend proxies /api/* calls (your backend).
         # Default: the API running on your own machine (port 8001).
         API_URL: ${DOCKER_API_URL:-http://host.docker.internal:8001}
         # The public URL users open in the browser.
-        NEXT_PUBLIC_APP_URL: ${DOCKER_APP_URL:-http://localhost:3000}
+        NEXT_PUBLIC_APP_URL: ${DOCKER_APP_URL:-http://localhost:3001}
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "3001:3001"
     # Lets the container reach services on the host machine (needed on Linux;
     # Docker Desktop on macOS/Windows already provides host.docker.internal).
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
       NODE_ENV: production
-      PORT: "3000"
+      PORT: "3001"
