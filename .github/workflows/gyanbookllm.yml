@@ -1,0 +1,189 @@
+# CI/CD for GyanBook LM.
+#
+#   Pull request / push  ->  CI: typecheck client + server, build both Docker images
+#   Push to main         ->  CI, then CD: SSH into the VPS, git pull, rebuild, restart
+#   Manual               ->  Actions tab -> "GyanBook LM" -> Run workflow (CI + deploy)
+#
+# Repo secrets needed (Settings -> Secrets and variables -> Actions):
+#   VPS_HOST     VPS IP or hostname
+#   VPS_USER     SSH user
+#   VPS_SSH_KEY  private key (no passphrase) whose public key is in the VPS authorized_keys
+# Optional repo variables:
+#   VPS_PATH     project folder on the VPS   (default /home/ubuntu/GyanBook_LM)
+#   VPS_PORT     SSH port                    (default 22)
+#
+# App secrets (API keys, DB password, ...) are NOT stored in GitHub. They live in the
+# git-ignored .env files on the VPS, which "git pull" never touches.
+
+name: CI/CD GyanBook LM
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer run of the same branch cancels an older CI run...
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+
+jobs:
+  # ---------------------------------------------------------------- CI
+  client:
+    name: Client (typecheck + lint)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: client/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: client/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm exec tsc --noEmit
+      # Lint currently reports errors that already exist in the code. It is shown
+      # but does not block the pipeline. Remove "continue-on-error" once they are fixed.
+      - name: Lint (non-blocking for now)
+        continue-on-error: true
+        run: pnpm lint
+
+  server:
+    name: Server (typecheck)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: server/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: server/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      # src/generated/prisma is not committed. A placeholder URL is enough: generate never connects.
+      - name: Generate Prisma client
+        env:
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+        run: pnpm exec prisma generate
+      - name: Typecheck
+        run: pnpm exec tsc --noEmit
+
+  docker:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      # Build only (nothing is pushed). Catches a broken Dockerfile before it reaches the VPS.
+      - name: Build server image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./server
+          push: false
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,scope=server,mode=max
+      - name: Build client image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./client
+          push: false
+          build-args: |
+            API_URL=http://server:8003
+            NEXT_PUBLIC_APP_URL=https://example.com
+          cache-from: type=gha,scope=client
+          cache-to: type=gha,scope=client,mode=max
+
+  # ---------------------------------------------------------------- CD
+  deploy:
+    name: Deploy to VPS
+    needs: [client, server, docker]
+    # Only for pushes to main (or a manual run on main), never for pull requests.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    # Never run two deploys at once, and never cancel one halfway through.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    environment: production
+    steps:
+      - name: Set up SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PORT: ${{ vars.VPS_PORT || '22' }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+      - name: Deploy
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ vars.VPS_PORT || '22' }}
+          VPS_PATH: ${{ vars.VPS_PATH || '/home/ubuntu/GyanBook_LM' }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$VPS_PORT" -o BatchMode=yes \
+            "$VPS_USER@$VPS_HOST" "VPS_PATH='$VPS_PATH' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd "$VPS_PATH"
+
+          echo "🚀 Deploying GyanBook LM..."
+
+          git pull --ff-only
+          echo "✅ Code updated to $(git rev-parse --short HEAD): $(git log -1 --pretty=%s)"
+
+          docker compose -f docker-compose.prod.yml up -d --build
+          echo "✅ Containers rebuilt and restarted"
+
+          PORT="$(grep -E '^CLIENT_PORT=' .env | cut -d= -f2 || true)"
+          PORT="${PORT:-3001}"
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/login"; then
+              echo "✅ Client is healthy on port ${PORT}"
+              break
+            fi
+            if [ "$i" = "30" ]; then
+              echo "❌ Client did not become healthy. Recent logs:"
+              docker compose -f docker-compose.prod.yml ps
+              docker compose -f docker-compose.prod.yml logs --tail 50 client server
+              exit 1
+            fi
+            sleep 2
+          done
+
+          docker compose -f docker-compose.prod.yml ps
+
+          docker image prune -f
+          echo "✅ Cleanup done"
+
+          DOMAIN="$(grep -E '^DOMAIN=' .env | cut -d= -f2 || true)"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "🎉 Deployment successful!"
+          [ -n "$DOMAIN" ] && echo "🌐 https://${DOMAIN}"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          REMOTE
+
+      - name: Clean up SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
