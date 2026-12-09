@@ -119,6 +119,16 @@ export function LoginForm() {
             Sign in
           </Button>
         </form>
+
+        <div className="rounded-xl border border-dashed bg-muted/40 px-4 py-3 text-sm">
+          <p className="mb-1 font-medium">Test credentials</p>
+          <p className="text-muted-foreground">
+            Email: <span className="font-mono text-foreground">mahesh@gmail.com</span>
+          </p>
+          <p className="text-muted-foreground">
+            Password: <span className="font-mono text-foreground">12345678</span>
+          </p>
+        </div>
       </div>
     </AuthShell>
   );

@@ -136,6 +136,20 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
 
+      # Fails early with a clear message if the VPS_SSH_KEY secret is unreadable
+      # (passphrase, broken line breaks, ...). Prints only the PUBLIC fingerprint,
+      # which you can compare with:  ssh-keygen -lf ~/.ssh/authorized_keys  (on the VPS)
+      - name: Check SSH key
+        env:
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          if ! ssh-keygen -y -P "" -f ~/.ssh/deploy_key > ~/.ssh/deploy_key.pub 2>/dev/null; then
+            echo "::error::VPS_SSH_KEY cannot be read. It has a passphrase, or it was pasted incorrectly (missing BEGIN/END line, lost line breaks, or it is the .pub file)."
+            exit 1
+          fi
+          echo "Key loads. Fingerprint (must match a line in the VPS authorized_keys for the user '$VPS_USER'):"
+          ssh-keygen -lf ~/.ssh/deploy_key.pub
+
       - name: Deploy
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -143,7 +157,7 @@ jobs:
           VPS_PORT: ${{ vars.VPS_PORT || '22' }}
           VPS_PATH: ${{ vars.VPS_PATH || '/home/ubuntu/GyanBook_LM' }}
         run: |
-          ssh -i ~/.ssh/deploy_key -p "$VPS_PORT" -o BatchMode=yes \
+          ssh -i ~/.ssh/deploy_key -p "$VPS_PORT" -o BatchMode=yes -o IdentitiesOnly=yes \
             "$VPS_USER@$VPS_HOST" "VPS_PATH='$VPS_PATH' bash -s" <<'REMOTE'
           set -euo pipefail
           cd "$VPS_PATH"
@@ -186,4 +200,4 @@ jobs:
 
       - name: Clean up SSH key
         if: always()
-        run: rm -f ~/.ssh/deploy_key
+        run: rm -f ~/.ssh/deploy_key ~/.ssh/deploy_key.pub
